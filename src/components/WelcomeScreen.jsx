@@ -1,6 +1,7 @@
+
 import "../styles/welcome.css";
 
-function WelcomeScreen({ cameraReady, cameraError, onEnableCamera, onStart }) {
+function WelcomeScreen({ onStart }) {
   return (
     <main className="welcome-screen">
       <div className="welcome-content">
@@ -8,17 +9,9 @@ function WelcomeScreen({ cameraReady, cameraError, onEnableCamera, onStart }) {
 
         <p>Abbiamo preparato una sorpresa speciale per te...</p>
 
-        {!cameraReady && <button onClick={onEnableCamera}>Abilita fotocamera 📷</button>}
-
-        {cameraReady && (
-          <>
-            <p>Fotocamera abilitata! 🎉</p>
-
-            <button onClick={onStart}>Scopri la sorpresa 🎁</button>
-          </>
-        )}
-
-        {cameraError && <p className="camera-error">{cameraError}</p>}
+        <button onClick={onStart}>
+          Scopri la sorpresa 🎁
+        </button>
       </div>
     </main>
   );
