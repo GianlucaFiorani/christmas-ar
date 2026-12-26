@@ -8,6 +8,7 @@ import "../styles/ar.css";
 function ARExperience({ onBack }) {
   const containerRef = useRef(null);
   const [status, setStatus] = useState("Avvio della fotocamera...");
+  const [modelStatus, setModelStatus] = useState("Carico il modello...");
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -51,20 +52,56 @@ function ARExperience({ onBack }) {
           (model) => {
             if (!active) return;
 
-            // il biglietto e' largo 1 unita': ridimensiona il modello di conseguenza
-            const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-            model.scale.multiplyScalar(0.8 / Math.max(size.x, size.y, size.z));
+            // il modello e' alto circa 180 unita', il biglietto e' largo 1
+            model.scale.setScalar(0.0045);
+            // lo fa stare in piedi, uscendo dal biglietto
+            model.rotation.x = Math.PI / 2;
+
+          model.traverse((child) => {
+            if (!child.isMesh) return;
+            child.frustumCulled = false;
+
+            const materials = [child.material].flat().map((m) => {
+              if (m.map) m.map.encoding = THREE.sRGBEncoding;
+
+              // volto: nessuna luce, si vede la foto com'è
+              if (m.name.endsWith("001")) {
+                return new THREE.MeshBasicMaterial({
+                  name: m.name,
+                  map: m.map,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -10,
+                  polygonOffsetUnits: -10,
+                });
+              }
+
+              m.alphaMap = null;
+              m.transparent = false;
+              m.needsUpdate = true;
+              return m;
+            });
+
+            child.material = Array.isArray(child.material) ? materials : materials[0];
+          });
+
             anchor.group.add(model);
 
             if (model.animations.length > 0) {
               mixer = new THREE.AnimationMixer(model);
               mixer.clipAction(model.animations[0]).play();
-            } else {
-              console.warn("Il file FBX non contiene animazioni");
+            }
+
+            setModelStatus("Modello caricato ✅");
+          },
+          (event) => {
+            if (active) {
+              setModelStatus(`Carico il modello: ${(event.loaded / 1e6).toFixed(1)} MB`);
             }
           },
-          undefined,
-          (error) => console.error("Errore nel caricamento del modello:", error)
+          (error) => {
+            console.error("Errore nel caricamento del modello:", error);
+            if (active) setModelStatus(`Errore modello: ${error.message}`);
+          }
         );
 
         renderer.setAnimationLoop(() => {
