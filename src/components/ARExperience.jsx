@@ -1,5 +1,6 @@
-
 import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { MindARThree } from "mind-ar/dist/mindar-image-three.prod.js";
 
 import "../styles/ar.css";
@@ -13,6 +14,8 @@ function ARExperience({ onBack }) {
 
     let mindarThree;
     let active = true;
+    let mixer;
+    const clock = new THREE.Clock();
 
     const startAR = async () => {
       try {
@@ -34,13 +37,6 @@ function ARExperience({ onBack }) {
 
         await mindarThree.start();
 
-        const video = containerRef.current.querySelector("video");
-
-console.log("Video trovato:", video);
-console.log("Video pronto:", video?.readyState);
-console.log("Video in pausa:", video?.paused);
-console.log("Dimensioni video:", video?.videoWidth, video?.videoHeight);
-
         if (!active) {
           mindarThree.stop();
           return;
@@ -48,7 +44,31 @@ console.log("Dimensioni video:", video?.videoWidth, video?.videoHeight);
 
         const { renderer, scene, camera } = mindarThree;
 
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.5));
+
+        new FBXLoader().load(
+          "/assets/models/bestia3D.fbx",
+          (model) => {
+            if (!active) return;
+
+            // il biglietto e' largo 1 unita': ridimensiona il modello di conseguenza
+            const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+            model.scale.multiplyScalar(0.8 / Math.max(size.x, size.y, size.z));
+            anchor.group.add(model);
+
+            if (model.animations.length > 0) {
+              mixer = new THREE.AnimationMixer(model);
+              mixer.clipAction(model.animations[0]).play();
+            } else {
+              console.warn("Il file FBX non contiene animazioni");
+            }
+          },
+          undefined,
+          (error) => console.error("Errore nel caricamento del modello:", error)
+        );
+
         renderer.setAnimationLoop(() => {
+          mixer?.update(clock.getDelta());
           renderer.render(scene, camera);
         });
 
